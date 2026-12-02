@@ -7,6 +7,7 @@ on:
     paths:
       - containers/**
       - tools/**
+      - mdatp_process_event_test.py
       - .github/workflows/build-and-attest.yml
 
 permissions:
@@ -26,6 +27,18 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Attest MDE Python process event test
+        id: attest_mde_python_test
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: mdatp_process_event_test.py
+
+      - name: Preserve MDE Python process event test bundle
+        run: |
+          mkdir -p evidence
+          cp "${{ steps.attest_mde_python_test.outputs.bundle-path }}" \
+            evidence/mdatp-process-event-test-attestation-bundle.json
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
@@ -138,6 +151,14 @@ jobs:
               --format json \
               > "evidence/${key}-verification.json"
           done
+          gh attestation verify mdatp_process_event_test.py \
+            --bundle evidence/mdatp-process-event-test-attestation-bundle.json \
+            --repo "${GITHUB_REPOSITORY}" \
+            --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/build-and-attest.yml" \
+            --source-ref "refs/heads/main" \
+            --source-digest "${GITHUB_SHA}" \
+            --format json \
+            > evidence/mdatp-process-event-test-verification.json
 
       - name: Write workflow summary
         run: |
@@ -147,6 +168,8 @@ jobs:
             echo "| Image | SHA-256 |"
             echo "|---|---|"
             jq -r '.[] | "| `\(.subject_name)` | `\(.subject_digest)` |"' evidence/container-inventory.json
+            file_sha256="$(sha256sum mdatp_process_event_test.py | awk '{print $1}')"
+            echo "| `mdatp_process_event_test.py` | `sha256:${file_sha256}` |"
           } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Upload producer evidence

@@ -18,6 +18,8 @@ The workflow:
 4. Verifies all three attestations.
 5. Uploads a JSON and CSV inventory with image names and SHA-256 values.
 
+The workflow also creates and verifies a GitHub attestation for `mdatp_process_event_test.py`.
+
 Required permissions:
 
 ```yaml
